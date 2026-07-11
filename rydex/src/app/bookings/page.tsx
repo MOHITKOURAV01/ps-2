@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   IndianRupee,
@@ -34,6 +35,7 @@ interface Booking {
 }
 
 export default function MyBookingsPage() {
+  const router = useRouter();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("All");
@@ -131,7 +133,10 @@ export default function MyBookingsPage() {
               <Car className="w-12 h-12 text-gray-300 mx-auto mb-3" />
               <h3 className="text-lg font-medium text-gray-900">No bookings found</h3>
               <p className="text-gray-500 text-sm mt-1">Ready for a ride? Book one now!</p>
-              <button className="mt-4 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+              <button
+                onClick={() => router.push("/book")}
+                className="mt-4 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700"
+              >
                 Book a Ride
               </button>
             </div>
@@ -270,7 +275,7 @@ export default function MyBookingsPage() {
                         </span>
                       </div>
                       <button
-                        onClick={() => window.location.href = `/ride/${booking._id}`}
+                        onClick={() => router.push(`/ride/${booking._id}`)}
                         className="flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 px-4 py-1.5 rounded-lg transition-colors"
                       >
                         <span>View Details</span>
