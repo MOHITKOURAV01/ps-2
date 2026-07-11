@@ -57,8 +57,8 @@ dropOtpExpires: Date
 
 const BookingSchema = new Schema<IBooking>(
   {
-    user: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    driver: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    user: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    driver: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     vehicle: { type: Schema.Types.ObjectId, ref: "Vehicle", required: true },
 
     pickupAddress: { type: String, required: true },
@@ -89,24 +89,37 @@ const BookingSchema = new Schema<IBooking>(
     },
     
 
-    fare: { type: Number, required: true },
+    fare: { type: Number, required: true, min: 0 },
 
     status: {
       type: String,
+      enum: [
+        "requested",
+        "awaiting_payment",
+        "confirmed",
+        "started",
+        "completed",
+        "cancelled",
+        "rejected",
+        "expired",
+      ],
       default: "requested",
       index: true,
     },
 adminCommission: {
   type: Number,
   default: 0,
+  min: 0,
 },
 
 partnerAmount: {
   type: Number,
   default: 0,
+  min: 0,
 },
     paymentStatus: {
       type: String,
+      enum: ["pending", "paid", "cash", "failed"],
       default: "pending",
     },
 
