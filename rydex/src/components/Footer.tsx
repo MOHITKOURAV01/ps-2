@@ -33,11 +33,17 @@ export default function Footer() {
 
             {/* SOCIAL */}
             <div className="flex gap-4 mt-6">
-              {[Facebook, Instagram, Twitter, Linkedin].map((Icon, i) => (
+              {[
+                { Icon: Facebook, label: "Facebook" },
+                { Icon: Instagram, label: "Instagram" },
+                { Icon: Twitter, label: "Twitter" },
+                { Icon: Linkedin, label: "LinkedIn" },
+              ].map(({ Icon, label }) => (
                 <motion.a
-                  key={i}
+                  key={label}
                   whileHover={{ y: -3 }}
                   href="#"
+                  aria-label={label}
                   className="w-10 h-10 flex items-center justify-center rounded-full border border-white/20 hover:bg-white hover:text-black transition"
                 >
                   <Icon size={18} />
@@ -102,9 +108,14 @@ export default function Footer() {
               <input
                 type="email"
                 placeholder="Enter email"
+                aria-label="Email address"
                 className="flex-1 bg-black border border-white/20 rounded-l-lg px-4 py-2 text-sm text-white focus:outline-none"
               />
-              <button className="px-4 py-2 bg-white text-black rounded-r-lg hover:bg-gray-200 transition">
+              <button
+                type="button"
+                aria-label="Subscribe"
+                className="px-4 py-2 bg-white text-black rounded-r-lg hover:bg-gray-200 transition"
+              >
                 <Mail size={16} />
               </button>
             </div>
