@@ -28,7 +28,7 @@ type Props = {
 
 const driverIcon = new L.DivIcon({
   html: `
-    <div id="car-marker" style="
+    <div class="car-rotor" style="
       width:52px; height:52px;
       display:flex; align-items:center; justify-content:center;
       transform-origin:center;
@@ -110,6 +110,7 @@ export default function LiveRideMap({
   const [routeToDrop,   setRouteToDrop]   = useState<[number, number][]>([]);
   const prevLocation = useRef<[number, number] | null>(null);
   const prevStatus   = useRef<string | null>(null);
+  const driverMarkerRef = useRef<L.Marker>(null);
 
   /*
    * Status-based display logic:
@@ -124,7 +125,7 @@ export default function LiveRideMap({
 
   const rotateCar = (from: [number, number], to: [number, number]) => {
     const angle = Math.atan2(to[0] - from[0], to[1] - from[1]) * (180 / Math.PI);
-    const el = document.getElementById("car-marker");
+    const el = driverMarkerRef.current?.getElement()?.querySelector<HTMLElement>(".car-rotor");
     if (el) el.style.transform = `rotate(${angle}deg)`;
   };
 
@@ -160,6 +161,8 @@ export default function LiveRideMap({
           distanceToDrop:   (dData.routes?.[0]?.distance ?? 0) / 1000,
           durationToDrop:   (dData.routes?.[0]?.duration ?? 0) / 60,
         });
+      }).catch((err) => {
+        console.error("Route fetch failed:", err);
       });
 
     } else {
@@ -180,6 +183,9 @@ export default function LiveRideMap({
             distanceToDrop:   (dData.routes?.[0]?.distance ?? 0) / 1000,
             durationToDrop:   (dData.routes?.[0]?.duration ?? 0) / 60,
           });
+        })
+        .catch((err) => {
+          console.error("Route fetch failed:", err);
         });
     }
 
@@ -204,7 +210,7 @@ export default function LiveRideMap({
 
       {/* Driver */}
       {driverLocation && (
-        <Marker position={driverLocation} icon={driverIcon}>
+        <Marker position={driverLocation} icon={driverIcon} ref={driverMarkerRef}>
           <Tooltip permanent={false} direction="top" offset={[0, -32]}>
             <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.08em", fontFamily: "system-ui" }}>
               YOUR DRIVER
