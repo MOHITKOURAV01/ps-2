@@ -9,7 +9,12 @@ export async function POST(req: NextRequest) {
 
     const { latitude, longitude, vehicleType } = await req.json()
 
-    if (!latitude || !longitude) {
+    if (
+      latitude == null ||
+      longitude == null ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude)
+    ) {
       return NextResponse.json(
         { message: "Coordinates required" },
         { status: 400 }
