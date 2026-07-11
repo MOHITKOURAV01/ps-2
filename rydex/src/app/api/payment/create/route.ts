@@ -2,32 +2,51 @@ import { NextResponse } from "next/server"
 import razorpay from "@/lib/razorpay"
 import connectDb from "@/lib/db"
 import Booking from "@/models/booking.model"
+import { auth } from "@/auth"
 
 
 
 export async function POST(req: Request) {
 
-  await connectDb()
+  try {
+    const session = await auth()
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
 
-  const { bookingId } = await req.json()
+    await connectDb()
 
-  const booking = await Booking.findById(bookingId)
+    const { bookingId } = await req.json()
 
-  if (!booking) {
-    return NextResponse.json({ error: "Booking not found" })
+    if (!bookingId) {
+      return NextResponse.json({ error: "bookingId is required" }, { status: 400 })
+    }
+
+    const booking = await Booking.findById(bookingId)
+
+    if (!booking) {
+      return NextResponse.json({ error: "Booking not found" }, { status: 404 })
+    }
+
+    if (booking.user.toString() !== session.user.id) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+
+    const order = await razorpay.orders.create({
+      amount: Math.round(booking.fare * 100),
+      currency: "INR",
+      receipt: booking._id.toString(),
+    })
+
+    booking.status = "awaiting_payment"
+    await booking.save()
+
+    return NextResponse.json({
+      orderId: order.id,
+      amount: order.amount
+    })
+  } catch (error) {
+    console.error("Payment create error:", error)
+    return NextResponse.json({ error: "Failed to create payment order" }, { status: 500 })
   }
-
-  const order = await razorpay.orders.create({
-    amount: booking.fare * 100,
-    currency: "INR",
-    receipt: booking._id.toString(),
-  })
-
-  booking.status = "awaiting_payment"
-  await booking.save()
-
-  return NextResponse.json({
-    orderId: order.id,
-    amount: order.amount
-  })
 }
