@@ -1,53 +1,77 @@
 import connectDb from "@/lib/db"
 import Booking from "@/models/booking.model"
 import crypto from "crypto"
+import { auth } from "@/auth"
 
 
 
 export async function POST(req: Request) {
 
-  await connectDb()
+  try {
+    const session = await auth()
+    if (!session?.user) {
+      return Response.json({ success: false, message: "Unauthorized" }, { status: 401 })
+    }
 
-  const {
-    bookingId,
-    razorpay_order_id,
-    razorpay_payment_id,
-    razorpay_signature
-  } = await req.json()
+    await connectDb()
 
-  const body = razorpay_order_id + "|" + razorpay_payment_id
+    const {
+      bookingId,
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature
+    } = await req.json()
 
-  const expectedSignature = crypto
-    .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)
-    .update(body)
-    .digest("hex")
+    const body = razorpay_order_id + "|" + razorpay_payment_id
 
-  if (expectedSignature !== razorpay_signature) {
-    return Response.json({ success:false, message:"Invalid signature" })
+    const expectedSignature = crypto
+      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)
+      .update(body)
+      .digest("hex")
+
+    if (expectedSignature !== razorpay_signature) {
+      return Response.json({ success: false, message: "Invalid signature" }, { status: 400 })
+    }
+
+    const booking = await Booking.findById(bookingId)
+
+    if (!booking) {
+      return Response.json({ success: false, message: "Booking not found" }, { status: 404 })
+    }
+
+    if (booking.user.toString() !== session.user.id) {
+      return Response.json({ success: false, message: "Forbidden" }, { status: 403 })
+    }
+
+    // already verified, don't run the split again
+    if (booking.paymentStatus === "paid") {
+      return Response.json({
+        success: true,
+        adminCommission: booking.adminCommission,
+        partnerAmount: booking.partnerAmount
+      })
+    }
+
+    /* SPLIT CALCULATION */
+
+    const adminCommission = booking.fare * 0.10
+    const partnerAmount = booking.fare - adminCommission
+
+    booking.paymentStatus = "paid"
+    booking.status = "confirmed"
+
+    booking.adminCommission = adminCommission
+    booking.partnerAmount = partnerAmount
+
+    await booking.save()
+
+    return Response.json({
+      success: true,
+      adminCommission,
+      partnerAmount
+    })
+  } catch (error) {
+    console.error("Payment verify error:", error)
+    return Response.json({ success: false, message: "Payment verification failed" }, { status: 500 })
   }
-
-  const booking = await Booking.findById(bookingId)
-
-  if (!booking) {
-    return Response.json({ success:false })
-  }
-
-  /* SPLIT CALCULATION */
-
-  const adminCommission = booking.fare * 0.10
-  const partnerAmount = booking.fare - adminCommission
-
-  booking.paymentStatus = "paid"
-  booking.status = "confirmed"
-
-  booking.adminCommission = adminCommission
-  booking.partnerAmount = partnerAmount
-
-  await booking.save()
-
-  return Response.json({
-    success:true,
-    adminCommission,
-    partnerAmount
-  })
 }
