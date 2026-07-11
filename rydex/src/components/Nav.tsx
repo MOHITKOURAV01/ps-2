@@ -95,9 +95,9 @@ export default function Nav() {
             className="relative text-sm font-medium text-gray-300 hover:text-white transition"
           >
             Active Ride
-            {pendingCount > 0 && (
-              <span className="absolute -top-2 -right-5 w-6 h-6 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold">
-                {pendingCount}
+            {activeCount > 0 && (
+              <span className="absolute -top-2 -right-5 w-6 h-6 bg-green-500 text-white text-xs rounded-full flex items-center justify-center font-bold">
+                {activeCount}
               </span>
             )}
           </Link>
