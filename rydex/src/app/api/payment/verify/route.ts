@@ -22,17 +22,6 @@ export async function POST(req: Request) {
       razorpay_signature
     } = await req.json()
 
-    const body = razorpay_order_id + "|" + razorpay_payment_id
-
-    const expectedSignature = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)
-      .update(body)
-      .digest("hex")
-
-    if (expectedSignature !== razorpay_signature) {
-      return Response.json({ success: false, message: "Invalid signature" }, { status: 400 })
-    }
-
     const booking = await Booking.findById(bookingId)
 
     if (!booking) {
@@ -52,6 +41,24 @@ export async function POST(req: Request) {
       })
     }
 
+    // The signature must belong to the order we created for THIS booking.
+    // Without this, a valid signature from the user's own cheaper booking
+    // could be replayed here to mark an expensive booking as paid.
+    if (!booking.razorpayOrderId || booking.razorpayOrderId !== razorpay_order_id) {
+      return Response.json({ success: false, message: "Order does not match booking" }, { status: 400 })
+    }
+
+    const body = razorpay_order_id + "|" + razorpay_payment_id
+
+    const expectedSignature = crypto
+      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)
+      .update(body)
+      .digest("hex")
+
+    if (expectedSignature !== razorpay_signature) {
+      return Response.json({ success: false, message: "Invalid signature" }, { status: 400 })
+    }
+
     /* SPLIT CALCULATION */
 
     const adminCommission = booking.fare * 0.10
@@ -62,6 +69,7 @@ export async function POST(req: Request) {
 
     booking.adminCommission = adminCommission
     booking.partnerAmount = partnerAmount
+    booking.razorpayPaymentId = razorpay_payment_id
 
     await booking.save()
 

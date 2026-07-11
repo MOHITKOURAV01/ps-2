@@ -24,6 +24,7 @@ export async function POST(req: Request) {
   })
 
   booking.status = "awaiting_payment"
+  booking.razorpayOrderId = order.id
   await booking.save()
 
   return NextResponse.json({

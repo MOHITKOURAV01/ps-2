@@ -45,6 +45,8 @@ export interface IBooking extends Document {
   driverMobileNumber: string;
   adminCommission: number
 partnerAmount: number
+  razorpayOrderId?: string
+  razorpayPaymentId?: string
     pickupOtp: string
 
 pickupOtpExpires: Date
@@ -104,6 +106,14 @@ adminCommission: {
 partnerAmount: {
   type: Number,
   default: 0,
+},
+
+razorpayOrderId: {
+  type: String,
+},
+
+razorpayPaymentId: {
+  type: String,
 },
     paymentStatus: {
       type: String,
