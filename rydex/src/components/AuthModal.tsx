@@ -24,6 +24,14 @@ export default function AuthModal({ open, onClose }: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
 
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const goToStep = (next: Step) => {
+    setError("");
+    setStep(next);
+  };
+
   /* Lock body scroll */
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -45,45 +53,80 @@ export default function AuthModal({ open, onClose }: Props) {
     }
   };
 
+  const getErrorMessage = (err: unknown, fallback: string) => {
+    if (axios.isAxiosError(err) && err.response?.data?.message) {
+      return err.response.data.message as string;
+    }
+    return fallback;
+  };
+
   // 🔐 LOGIN (NextAuth Credentials)
   const handleLogin = async () => {
-    const res = await signIn("credentials", {
-      email,
-      password,
-      redirect: false,
-    });
+    setError("");
+    setLoading(true);
+    try {
+      const res = await signIn("credentials", {
+        email,
+        password,
+        redirect: false,
+      });
 
-    if (res?.error) {
-      console.log(res.error)
-      alert("Invalid email or password");
-      return;
+      if (res?.error) {
+        setError("Invalid email or password");
+        return;
+      }
+
+      onClose();
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
     }
-
-    onClose();
   };
 
   // 🔥 GOOGLE LOGIN
   const handleGoogleLogin = async () => {
-    await signIn("google");
+    setError("");
+    try {
+      await signIn("google");
+    } catch {
+      setError("Google sign in failed. Please try again.");
+    }
   };
 
   // 📝 SIGNUP
   const handleSignUp = async () => {
-    await axios.post("/api/auth/register", {
-      name,
-      email,
-      password,
-    });
-    setStep("otp");
+    setError("");
+    setLoading(true);
+    try {
+      await axios.post("/api/auth/register", {
+        name,
+        email,
+        password,
+      });
+      setStep("otp");
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not create account. Please try again."));
+    } finally {
+      setLoading(false);
+    }
   };
 
   // 🔢 OTP VERIFY
   const handleVerifyOtp = async () => {
-    await axios.post("/api/auth/verify-otp", {
-      email,
-      otp: otp.join(""),
-    });
-    setStep("login");
+    setError("");
+    setLoading(true);
+    try {
+      await axios.post("/api/auth/verify-otp", {
+        email,
+        otp: otp.join(""),
+      });
+      setStep("login");
+    } catch (err) {
+      setError(getErrorMessage(err, "Invalid or expired OTP. Please try again."));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -150,6 +193,10 @@ export default function AuthModal({ open, onClose }: Props) {
                 <span className="flex-1 h-px bg-black/10" />
               </div>
 
+              {error && (
+                <p className="mb-4 text-sm text-red-600 text-center">{error}</p>
+              )}
+
               <AnimatePresence mode="wait">
                 {/* LOGIN */}
                 {step === "login" && (
@@ -167,6 +214,7 @@ export default function AuthModal({ open, onClose }: Props) {
                         <input
                           type="email"
                           placeholder="Email"
+                          aria-label="Email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           className="w-full bg-transparent outline-none text-sm"
@@ -178,6 +226,7 @@ export default function AuthModal({ open, onClose }: Props) {
                         <input
                           type={showPassword ? "text" : "password"}
                           placeholder="Password"
+                          aria-label="Password"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           className="w-full bg-transparent outline-none text-sm"
@@ -197,16 +246,17 @@ export default function AuthModal({ open, onClose }: Props) {
 
                       <button
                         onClick={handleLogin}
-                        className="w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 transition"
+                        disabled={loading}
+                        className="w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 transition disabled:opacity-60"
                       >
-                        Login
+                        {loading ? "Please wait..." : "Login"}
                       </button>
                     </div>
 
                     <p className="mt-6 text-center text-sm text-gray-500">
                       Don’t have an account?{" "}
                       <button
-                        onClick={() => setStep("signup")}
+                        onClick={() => goToStep("signup")}
                         className="text-black font-medium hover:underline"
                       >
                         Sign up
@@ -230,6 +280,7 @@ export default function AuthModal({ open, onClose }: Props) {
                         <User size={18} className="text-gray-500" />
                         <input
                           placeholder="Full name"
+                          aria-label="Full name"
                           value={name}
                           onChange={(e) => setName(e.target.value)}
                           className="w-full bg-transparent outline-none text-sm"
@@ -240,6 +291,7 @@ export default function AuthModal({ open, onClose }: Props) {
                         <Mail size={18} className="text-gray-500" />
                         <input
                           placeholder="Email address"
+                          aria-label="Email address"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           className="w-full bg-transparent outline-none text-sm"
@@ -251,6 +303,7 @@ export default function AuthModal({ open, onClose }: Props) {
                         <input
                           type="password"
                           placeholder="Password"
+                          aria-label="Password"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           className="w-full bg-transparent outline-none text-sm"
@@ -259,16 +312,17 @@ export default function AuthModal({ open, onClose }: Props) {
 
                       <button
                         onClick={handleSignUp}
-                        className="w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 transition"
+                        disabled={loading}
+                        className="w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 transition disabled:opacity-60"
                       >
-                        Send OTP
+                        {loading ? "Please wait..." : "Send OTP"}
                       </button>
                     </div>
 
                     <p className="mt-6 text-center text-sm text-gray-500">
                       Already have an account?{" "}
                       <button
-                        onClick={() => setStep("login")}
+                        onClick={() => goToStep("login")}
                         className="text-black font-medium hover:underline"
                       >
                         Login
@@ -293,6 +347,7 @@ export default function AuthModal({ open, onClose }: Props) {
                           key={i}
                           id={`otp-${i}`}
                           maxLength={1}
+                          aria-label={`OTP digit ${i + 1}`}
                           value={digit}
                           onChange={(e) =>
                             handleOtpChange(i, e.target.value)
@@ -310,9 +365,10 @@ export default function AuthModal({ open, onClose }: Props) {
 
                     <button
                       onClick={handleVerifyOtp}
-                      className="mt-6 w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 transition"
+                      disabled={loading}
+                      className="mt-6 w-full h-11 rounded-xl bg-black text-white font-semibold hover:bg-gray-900 transition disabled:opacity-60"
                     >
-                      Verify & Create Account
+                      {loading ? "Please wait..." : "Verify & Create Account"}
                     </button>
                   </motion.div>
                 )}
