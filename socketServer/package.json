@@ -1,13 +1,17 @@
 {
   "name": "socketserver",
   "version": "1.0.0",
-  "description": "",
+  "description": "Socket.IO server for Rydex realtime ride updates, location and chat",
   "license": "ISC",
   "author": "",
   "type": "module",
   "main": "index.js",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
-    "dev": "nodemon index.js"
+    "dev": "nodemon index.js",
+    "start": "node index.js"
   },
   "dependencies": {
     "axios": "^1.13.5",
