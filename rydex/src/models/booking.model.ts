@@ -142,6 +142,20 @@ dropOtpExpires: {
   { timestamps: true }
 );
 
+// A booking is created in the "requested" state. These partial unique indexes
+// guarantee, at the database level, that two concurrent create requests cannot
+// both succeed: a user can hold at most one outstanding "requested" booking, and
+// a driver can be offered at most one at a time. This closes the TOCTOU window
+// between the findOne availability check and Booking.create in the create route.
+BookingSchema.index(
+  { user: 1 },
+  { unique: true, partialFilterExpression: { status: "requested" } }
+);
+BookingSchema.index(
+  { driver: 1 },
+  { unique: true, partialFilterExpression: { status: "requested" } }
+);
+
 const Booking = mongoose.models.Booking ||
   mongoose.model<IBooking>("Booking", BookingSchema);
 export default Booking;

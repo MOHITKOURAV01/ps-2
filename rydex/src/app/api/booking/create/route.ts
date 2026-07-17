@@ -47,40 +47,88 @@ export async function POST(req: Request) {
     );
   }
 
-  // Prevent duplicate active booking
+  const ACTIVE_STATUSES = [
+    "requested",
+    "awaiting_payment",
+    "confirmed",
+    "started",
+  ];
+
+  // Prevent duplicate active booking for the same user.
   const existing = await Booking.findOne({
     user: session.user.id,
-    status: {
-      $in: ["requested", "awaiting_payment", "confirmed", "started"],
-    },
+    status: { $in: ACTIVE_STATUSES },
   });
 
   if (existing) {
     return NextResponse.json({ success: true, booking: existing });
   }
 
-  const booking = await Booking.create({
-    user: session.user.id,
+  // Don't offer a driver who is already busy with another ride.
+  const driverBusy = await Booking.findOne({
     driver: driverId,
-    vehicle: vehicleId,
-    pickupAddress,
-    dropAddress,
-    pickupLocation,
-    dropLocation,
-    fare,
-    userMobileNumber: mobileNumber, // Mobile number from frontend (user's)
-    driverMobileNumber: driver.mobileNumber, // Mobile number from database (driver's)
-    status: "requested",
+    status: { $in: ACTIVE_STATUSES },
   });
-  
-  await axios.post(
-    `${process.env.NEXT_PUBLIC_SOCKET_SERVER}/emit`,
-    {
+
+  if (driverBusy) {
+    return NextResponse.json(
+      { message: "Driver is currently unavailable" },
+      { status: 409 }
+    );
+  }
+
+  let booking;
+  try {
+    booking = await Booking.create({
+      user: session.user.id,
+      driver: driverId,
+      vehicle: vehicleId,
+      pickupAddress,
+      dropAddress,
+      pickupLocation,
+      dropLocation,
+      fare,
+      userMobileNumber: mobileNumber, // Mobile number from frontend (user's)
+      driverMobileNumber: driver.mobileNumber, // Mobile number from database (driver's)
+      status: "requested",
+    });
+  } catch (err: unknown) {
+    // The partial unique indexes on booking.model reject a concurrent duplicate
+    // (e.g. a double-clicked "Book" button, or two users racing for the same
+    // driver). Recover the request the winner created instead of returning a 500.
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      (err as { code?: number }).code === 11000
+    ) {
+      const current = await Booking.findOne({
+        user: session.user.id,
+        status: { $in: ACTIVE_STATUSES },
+      });
+
+      if (current) {
+        return NextResponse.json({ success: true, booking: current });
+      }
+
+      return NextResponse.json(
+        { message: "Driver is currently unavailable" },
+        { status: 409 }
+      );
+    }
+
+    throw err;
+  }
+
+  try {
+    await axios.post(`${process.env.NEXT_PUBLIC_SOCKET_SERVER}/emit`, {
       userId: driverId,
       event: "new-booking",
       data: booking,
-    }
-  );
+    });
+  } catch {
+    // The booking is saved; a socket-server hiccup shouldn't fail the request.
+    // The driver still picks it up from the pending list on next load.
+  }
 
   return NextResponse.json({ success: true, booking });
 }
