@@ -8,6 +8,7 @@ dotenv.config()
 
 import mongoose from "mongoose"
 import User from "./models/user.models.js"
+import Booking from "./models/booking.models.js"
 
 await mongoose.connect(process.env.MONGODB_URL)
 const app=express()
@@ -59,18 +60,31 @@ socket.on("join-booking", (bookingId) => {
   socket.join(`booking-${bookingId}`);  // ← prefix add karo
 });
 
-socket.on("driver-location-update", (data) => {
-  io.to(`booking-${data.bookingId}`)   // ✅ already sahi
-    .emit("driver-location", {
-      latitude: data.latitude,
-      longitude: data.longitude,
-      status: "arriving"
-    });
+socket.on("driver-location-update", async (data) => {
+  if (!socket.userId || !data?.bookingId) return;
+
+  // Only the assigned driver may publish location for a booking.
+  const booking = await Booking.findById(data.bookingId).select("driver");
+  if (!booking || booking.driver?.toString() !== socket.userId) return;
+
+  io.to(`booking-${data.bookingId}`).emit("driver-location", {
+    latitude: data.latitude,
+    longitude: data.longitude,
+    status: "arriving"
+  });
 });
 
-socket.on("chat-message", (msg) => {
-  console.log("chat to room:", `booking-${msg.rideId}`);
-  io.to(`booking-${msg.rideId}`).emit("chat-message", msg);  // ← prefix add karo
+socket.on("chat-message", async (msg) => {
+  if (!socket.userId || !msg?.rideId) return;
+
+  // Only the rider or the driver on the booking may post to its chat room.
+  const booking = await Booking.findById(msg.rideId).select("user driver");
+  if (!booking) return;
+
+  const participants = [booking.user?.toString(), booking.driver?.toString()];
+  if (!participants.includes(socket.userId)) return;
+
+  io.to(`booking-${msg.rideId}`).emit("chat-message", msg);
 });
 
   socket.on("update-location", async ({ latitude, longitude }) => {
