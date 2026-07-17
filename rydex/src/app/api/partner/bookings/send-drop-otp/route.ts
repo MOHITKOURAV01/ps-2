@@ -31,32 +31,40 @@ export async function POST(req: Request) {
 
     await booking.save();
 
-    /* Send Mail */
+    /* Send Mail — best effort. The OTP is already saved, so a mail delivery
+       failure (e.g. unconfigured SMTP) must not block the ride. */
 
     if (booking.user?.email) {
 
-      await sendMail(
-        booking.user.email,
-        "Your Drop OTP - RYDEX",
-        `
-        <div style="font-family:sans-serif;padding:20px">
-          <h2>Ride OTP</h2>
+      try {
+        await sendMail(
+          booking.user.email,
+          "Your Drop OTP - RYDEX",
+          `
+          <div style="font-family:sans-serif;padding:20px">
+            <h2>Ride OTP</h2>
 
-          <p>Your Drop OTP is:</p>
+            <p>Your Drop OTP is:</p>
 
-          <h1 style="letter-spacing:6px">${otp}</h1>
+            <h1 style="letter-spacing:6px">${otp}</h1>
 
-          <p>This OTP is valid for 5 minutes.</p>
+            <p>This OTP is valid for 5 minutes.</p>
 
-          <p>Share this OTP with your driver to complete the ride.</p>
+            <p>Share this OTP with your driver to complete the ride.</p>
 
-          <br/>
+            <br/>
 
-          <b>RYDEX</b>
-        </div>
-        `
-      );
+            <b>RYDEX</b>
+          </div>
+          `
+        );
+      } catch (mailError) {
+        console.error("Drop OTP email failed to send:", mailError);
+        console.log(`Drop OTP for booking ${bookingId}: ${otp}`);
+      }
 
+    } else {
+      console.log(`Drop OTP for booking ${bookingId}: ${otp}`);
     }
 
     return NextResponse.json({
