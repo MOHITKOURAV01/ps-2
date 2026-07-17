@@ -11,11 +11,18 @@ function GeoUpdater({ userId }: { userId: string | undefined }) {
     if (!userId) return;
     if (!navigator.geolocation) return;
 
-    socketRef.current = getSocket();
+    const socket = getSocket();
+    socketRef.current = socket;
 
-    // ✅ Emit identity only once
-    socketRef.current.emit("identity", userId);
-       
+    // Re-announce identity on every (re)connect. socket.userId lives on a
+    // single server connection, and the auto-reconnecting socket comes back as
+    // a fresh connection with no id — so emitting only once on mount leaves
+    // update-location (and anything else guarded by socket.userId) dead after
+    // any reconnect.
+    const sendIdentity = () => socket.emit("identity", userId);
+    if (socket.connected) sendIdentity();
+    socket.on("connect", sendIdentity);
+
     const watcher = navigator.geolocation.watchPosition(
       (pos) => {
         const now = Date.now();
@@ -39,6 +46,7 @@ function GeoUpdater({ userId }: { userId: string | undefined }) {
     );
 
     return () => {
+      socket.off("connect", sendIdentity);
       navigator.geolocation.clearWatch(watcher);
     };
   }, [userId]);
