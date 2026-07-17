@@ -73,14 +73,19 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    /* ---------- SEND OTP (PLACEHOLDER) ---------- */
-    // 🔥 Replace with real email service (Nodemailer / Resend / AWS SES)
+    /* ---------- SEND OTP ---------- */
+    // Email delivery is best effort. The OTP is already saved, so a mail
+    // failure (e.g. missing/invalid SMTP credentials) must not fail signup.
     console.log(`OTP for ${email}: ${otp}`);
-    await sendMail(
-       email,
+    try {
+      await sendMail(
+        email,
         "Your OTP for Email Verification",
         `<h2>Your Email Verification OTP is <strong>${otp}</strong></h2>`
-    )
+      );
+    } catch (mailError) {
+      console.error("Registration OTP email failed to send:", mailError);
+    }
 
     return NextResponse.json(
       {
