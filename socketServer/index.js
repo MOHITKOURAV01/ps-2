@@ -39,6 +39,11 @@ app.post("/emit", async (req, res) => {
   }
 });
 
+// Per-user timestamp of the last persisted location, used to throttle
+// update-location writes to the database.
+const LOCATION_UPDATE_INTERVAL_MS = 10 * 1000
+const lastLocationWrite = new Map()
+
 io.on("connection", (socket) => {
 
   socket.on("identity", async (userId) => {
@@ -77,6 +82,14 @@ socket.on("chat-message", (msg) => {
 
     if (!socket.userId) return
 
+    // Server-side throttle: the client sends every 10s, but a custom script
+    // could spam this and hammer the database with writes. Drop updates that
+    // arrive within the window regardless of the client.
+    const now = Date.now()
+    const last = lastLocationWrite.get(socket.userId) || 0
+    if (now - last < LOCATION_UPDATE_INTERVAL_MS) return
+    lastLocationWrite.set(socket.userId, now)
+
     await User.findByIdAndUpdate(socket.userId, {
       location: {
         type: "Point",
@@ -90,6 +103,8 @@ socket.on("chat-message", (msg) => {
   socket.on("disconnect", async () => {
 
     if (!socket.userId) return
+
+    lastLocationWrite.delete(socket.userId)
 
     await User.findByIdAndUpdate(socket.userId, {
       isOnline: false,
