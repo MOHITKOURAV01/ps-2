@@ -35,11 +35,26 @@ export async function POST(req: NextRequest) {
 
     const existingUser = await User.findOne({ email });
 
-    if (existingUser && existingUser.isEmailVerified) {
-      return NextResponse.json(
-        { message: "User already exists. Please login." },
-        { status: 409 }
-      );
+    if (existingUser) {
+      // Accounts created through Google sign-in have no password. Block
+      // credential signup on that email so it can't overwrite/hijack the
+      // OAuth account.
+      if (!existingUser.password) {
+        return NextResponse.json(
+          {
+            message:
+              "This email is registered with Google. Please sign in with Google.",
+          },
+          { status: 409 }
+        );
+      }
+
+      if (existingUser.isEmailVerified) {
+        return NextResponse.json(
+          { message: "User already exists. Please login." },
+          { status: 409 }
+        );
+      }
     }
 
     /* ---------- HASH PASSWORD ---------- */
