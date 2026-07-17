@@ -174,7 +174,10 @@ const handleReject = async () => {
         ? "Admin"
         : `${userData?.name} (${userData?.email})`;
 
-      const userId = userData?._id.toString()!;
+      const userId = userData?._id?.toString();
+      if (!userId) {
+        throw new Error("User information is not available yet");
+      }
 
       const kitToken =
         ZegoUIKitPrebuilt.generateKitTokenForTest(
