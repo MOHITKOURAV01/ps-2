@@ -11,6 +11,14 @@ export async function GET(req: Request) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
+  // Pagination (hard-capped so a large ride history can't blow up memory)
+  const { searchParams } = new URL(req.url);
+  const page = Math.max(parseInt(searchParams.get("page") || "1", 10) || 1, 1);
+  const limit = Math.min(
+    Math.max(parseInt(searchParams.get("limit") || "20", 10) || 20, 1),
+    50
+  );
+
   const bookings = await Booking.find({
     driver: session.user.id,
   })
@@ -26,7 +34,9 @@ export async function GET(req: Request) {
       path: "driver",
       select: "name",
     })
-    .sort({ createdAt: -1 });
+    .sort({ createdAt: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit);
 
-  return NextResponse.json({ bookings });
+  return NextResponse.json({ bookings, page, limit });
 }
