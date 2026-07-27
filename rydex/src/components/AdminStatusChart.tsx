@@ -128,7 +128,7 @@ export default function StatusDonutChart({ stats }: { stats: Stats }) {
           {STATUS_CONFIG.map((s, i) => {
             const Icon = s.icon;
             const val = stats[s.key];
-            const pct = Math.round((val / total) * 100);
+            const pct = total > 0 ? Math.round((val / total) * 100) : 0;
             const isActive = activeKey === s.key;
             return (
               <motion.div
