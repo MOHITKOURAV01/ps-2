@@ -17,7 +17,7 @@ const port=process.env.PORT || 5000
 
 const io=new Server(server,{
     cors:{
-        origin:process.env.NEXT_BASE_URL
+        origin:process.env.CLIENT_URL || process.env.NEXT_PUBLIC_APP_URL
     }
 })
 
