@@ -81,7 +81,8 @@ socket.on("chat-message", (msg) => {
       location: {
         type: "Point",
         coordinates: [longitude, latitude]
-      }
+      },
+      lastLocationUpdate: new Date()
     })
 
   })
