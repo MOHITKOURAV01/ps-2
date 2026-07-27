@@ -51,6 +51,11 @@ pickupOtpExpires: Date
  dropOtp: string
 
 dropOtpExpires: Date
+
+  arrivedAt?: Date;
+  startedAt?: Date;
+  completedAt?: Date;
+
   createdAt: Date;
   updatedAt: Date;
 }
@@ -127,7 +132,11 @@ dropOtpExpires: {
   type: Date,
 },
 
-    userMobileNumber: { 
+    arrivedAt: { type: Date },
+    startedAt: { type: Date },
+    completedAt: { type: Date },
+
+    userMobileNumber: {
       type: String, 
       required: true,
       trim: true,
