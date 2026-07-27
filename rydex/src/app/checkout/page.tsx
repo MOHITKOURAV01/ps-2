@@ -130,6 +130,11 @@ export default function CheckoutPage() {
 
     const orderData = await orderRes.json();
 
+    if (!orderRes.ok || !orderData.orderId) {
+      alert(orderData.error || "Could not start payment. Please try again.");
+      return;
+    }
+
     const options = {
       key: process.env.NEXT_PUBLIC_RAZORPAY_KEY,
       amount: orderData.amount,
@@ -140,19 +145,25 @@ export default function CheckoutPage() {
 
       handler: async function (response:any) {
 
-        const verify = await fetch("/api/payment/verify",{
-          method:"POST",
-          headers:{ "Content-Type":"application/json" },
-          body:JSON.stringify({
-            bookingId,
-            ...response
-          })
-        });
+        try {
+          const verify = await fetch("/api/payment/verify",{
+            method:"POST",
+            headers:{ "Content-Type":"application/json" },
+            body:JSON.stringify({
+              bookingId,
+              ...response
+            })
+          });
 
-        const verifyData = await verify.json();
+          const verifyData = await verify.json();
 
-        if(verifyData.success){
-          window.location.href = `/ride/${bookingId}`;
+          if(verify.ok && verifyData.success){
+            window.location.href = `/ride/${bookingId}`;
+          } else {
+            alert(verifyData.message || "Payment verification failed. If you were charged, it will be refunded shortly.");
+          }
+        } catch {
+          alert("Something went wrong while confirming your payment. If you were charged, it will be refunded shortly.");
         }
 
       }
