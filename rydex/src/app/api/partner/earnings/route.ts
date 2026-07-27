@@ -19,25 +19,32 @@ export async function GET() {
     paymentStatus: "paid",
   }).sort({ createdAt: 1 });
 
-  const earningsMap: Record<string, number> = {};
+  const earningsMap: Record<string, { label: string; earnings: number }> = {};
 
   bookings.forEach((booking) => {
-    const date = new Date(booking.createdAt).toLocaleDateString("en-IN", {
+    const d = new Date(booking.createdAt);
+    // sortable, year-aware key in IST so rides on the same day-of-month
+    // in different years don't collapse into one bucket
+    const key = d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    const label = d.toLocaleDateString("en-IN", {
       day: "2-digit",
       month: "short",
+      timeZone: "Asia/Kolkata",
     });
 
-    if (!earningsMap[date]) {
-      earningsMap[date] = 0;
+    if (!earningsMap[key]) {
+      earningsMap[key] = { label, earnings: 0 };
     }
 
-    earningsMap[date] += booking.partnerAmount || 0;
+    earningsMap[key].earnings += booking.partnerAmount || 0;
   });
 
-  const earnings = Object.entries(earningsMap).map(([date, earnings]) => ({
-    date,
-    earnings,
-  }));
+  const earnings = Object.keys(earningsMap)
+    .sort()
+    .map((key) => ({
+      date: earningsMap[key].label,
+      earnings: earningsMap[key].earnings,
+    }));
 
   return Response.json({
     earnings,
