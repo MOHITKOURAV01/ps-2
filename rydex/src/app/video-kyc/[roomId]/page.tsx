@@ -140,6 +140,12 @@ const handleReject = async () => {
     };
   }, [joined]);
 
+  useEffect(() => {
+    return () => {
+      zpRef.current?.destroy();
+    };
+  }, []);
+
   const toggleCamera = () => {
     if (!stream) return;
     stream.getVideoTracks().forEach(
@@ -253,7 +259,10 @@ const handleReject = async () => {
             )}
 
             <button
-              onClick={() => router.push("/")}
+              onClick={() => {
+                zpRef.current?.destroy();
+                router.push("/");
+              }}
               className="bg-red-700 hover:bg-red-800 px-4 py-2 rounded-full text-sm flex items-center gap-2"
             >
               <PhoneOff size={16} />
