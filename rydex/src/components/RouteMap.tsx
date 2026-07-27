@@ -152,12 +152,17 @@ export default function RouteMap({ pickup, drop, onDistance, onChange }: Props) 
     setReady(false);
     setRoute([]);
     (async () => {
-      const a = await geocode(pickup);
-      const b = await geocode(drop);
-      if (!a || !b) return;
-      setP1(a); setP2(b);
-      await loadRoute(a, b);
-      setReady(true);
+      try {
+        const a = await geocode(pickup);
+        const b = await geocode(drop);
+        if (!a || !b) return;
+        setP1(a); setP2(b);
+        await loadRoute(a, b);
+      } catch (err) {
+        console.error("Failed to load route", err);
+      } finally {
+        setReady(true);
+      }
     })();
   }, [pickup, drop]);
 
