@@ -36,6 +36,9 @@ export async function proxy(req: NextRequest) {
   const session = await auth();
 
   if (!session) {
+    if (pathname.startsWith("/api")) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
     return NextResponse.redirect(new URL("/", req.url));
   }
 
@@ -60,16 +63,6 @@ export async function proxy(req: NextRequest) {
     // ❌ Rest partner routes only for vendors
     if (role !== "vendor") {
       return NextResponse.redirect(new URL("/", req.url));
-    }
-  }
-
-  /* ---------- API (protected) ---------- */
-  if (pathname.startsWith("/api")) {
-    if (!session) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
     }
   }
 
